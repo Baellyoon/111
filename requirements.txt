@@ -1,0 +1,8 @@
+# 《人工智能导论》课程设计 — 校园智能问答助手 依赖
+# 只需 Flask 即可运行（离线知识库模式）。
+# 大模型调用使用 Python 标准库 urllib，无需额外依赖。
+flask>=2.0
+
+# 可选升级（向量检索 RAG，按需安装）：
+# sentence-transformers>=2.2
+# faiss-cpu>=1.7
