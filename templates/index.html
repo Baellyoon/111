@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>校园智能问答助手</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">🏫 校园智能问答助手</div>
+    <div class="subtitle">基于大语言模型 + 检索增强生成</div>
+  </header>
+
+  <main class="chat-wrap">
+    <div class="chat-box" id="chatBox">
+      <div class="msg bot">
+        <div class="bubble">你好！我是校园智能问答助手，可以问我选课、图书馆、校园卡、宿舍、食堂等问题。</div>
+      </div>
+    </div>
+
+    <div class="quick" id="quickBox"></div>
+
+    <form class="input-row" id="chatForm">
+      <input id="input" type="text" placeholder="请输入你的问题，回车发送…" autocomplete="off" />
+      <button type="submit" id="sendBtn">发送</button>
+    </form>
+    <div class="hint">未配置大模型 API 时自动使用「离线知识库」模式回答</div>
+  </main>
+
+  <script>
+    const chatBox = document.getElementById('chatBox');
+    const quickBox = document.getElementById('quickBox');
+    const form = document.getElementById('chatForm');
+    const input = document.getElementById('input');
+    const sendBtn = document.getElementById('sendBtn');
+
+    function addMsg(text, who) {
+      const div = document.createElement('div');
+      div.className = 'msg ' + who;
+      const b = document.createElement('div');
+      b.className = 'bubble';
+      b.textContent = text;
+      div.appendChild(b);
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+      return div;
+    }
+
+    function setTyping(on) {
+      sendBtn.disabled = on;
+      if (on) {
+        const div = addMsg('正在思考…', 'bot');
+        div.id = 'typing';
+      } else {
+        const t = document.getElementById('typing');
+        if (t) t.remove();
+      }
+    }
+
+    async function send(text) {
+      text = (text || input.value).trim();
+      if (!text) return;
+      addMsg(text, 'user');
+      input.value = '';
+      setTyping(true);
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text })
+        });
+        const data = await res.json();
+        setTyping(false);
+        const div = addMsg(data.answer || '（无回答）', 'bot');
+        if (data.sources && data.sources.length) {
+          const s = document.createElement('div');
+          s.className = 'src';
+          s.textContent = '参考：' + data.sources.join('；');
+          div.appendChild(s);
+        }
+      } catch (e) {
+        setTyping(false);
+        addMsg('请求失败，请确认服务已启动。', 'bot');
+      }
+    }
+
+    form.addEventListener('submit', e => { e.preventDefault(); send(); });
+
+    async function loadQuick() {
+      try {
+        const res = await fetch('/api/questions');
+        const data = await res.json();
+        (data.questions || []).forEach(q => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'chip';
+          chip.textContent = q;
+          chip.addEventListener('click', () => send(q));
+          quickBox.appendChild(chip);
+        });
+      } catch (e) {}
+    }
+    loadQuick();
+  </script>
+</body>
+</html>
